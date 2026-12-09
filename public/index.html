@@ -1,0 +1,1440 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прямоугольники — сетевая игра</title>
+<style>
+:root{
+  --paper:#fdfcf7; --cell:#c9d9e4; --ink:#1b3a63; --ink-red:#b4292b;
+  --ink-soft:#5a7391; --pencil:#2b2b2b; --rule:#8fb0cf; --line:#d5d0c2;
+  --shadow:rgba(27,58,99,.14);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:#e9e6dc;
+  background-image:
+    radial-gradient(circle at 20% 10%, #f2efe6 0%, transparent 55%),
+    radial-gradient(circle at 85% 90%, #e4e0d4 0%, transparent 50%);
+  font-family:"Segoe Print","Bradley Hand","Comic Sans MS","Chalkboard",cursive,system-ui,sans-serif;
+  color:var(--pencil); min-height:100vh; padding:18px 14px 40px;
+}
+.sheet{
+  max-width:1180px;margin:0 auto;background:var(--paper);border-radius:2px;
+  box-shadow:0 1px 0 #d8d4c8, 0 12px 30px var(--shadow), 0 0 0 1px rgba(0,0,0,.04);
+  padding:22px 24px 26px;position:relative;
+}
+.sheet::before{content:"";position:absolute;left:38px;top:0;bottom:0;width:2px;
+  background:rgba(180,41,43,.22)}
+.head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:baseline;
+  border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:18px}
+.head h1{font-size:26px;margin:0;letter-spacing:.5px;color:var(--ink);font-weight:400}
+.head .sub{font-size:13px;color:var(--ink-soft);margin:0;flex:1;min-width:220px;line-height:1.45}
+.head .btn-new{border:none;background:transparent;color:var(--ink-red);font:inherit;font-size:14px;
+  cursor:pointer;padding:4px 8px;border-bottom:1.5px dashed var(--ink-red);border-radius:0}
+.head .btn-new:hover{background:rgba(180,41,43,.06)}
+.net-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#c05a5a;
+  margin-right:7px;vertical-align:middle;transition:background .2s}
+.net-dot.on{background:#3f9d5f}
+
+/* ---------- экран выбора ---------- */
+.setup{border:2.5px solid var(--ink);border-radius:3px;padding:18px 20px;
+  background:rgba(255,255,255,.6);box-shadow:4px 4px 0 rgba(27,58,99,.12);margin-bottom:18px}
+.setup h2{font-size:15px;margin:0 0 12px;color:var(--ink);font-weight:600;
+  letter-spacing:.04em;text-transform:uppercase}
+.setup .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.setup label{font-size:13px;color:var(--ink-soft)}
+.setup input[type=text]{
+  font:inherit;font-size:14px;padding:7px 10px;border:1.5px solid var(--line);
+  border-radius:2px;background:#fff;color:var(--pencil);min-width:180px}
+.setup input[type=text]:focus{outline:none;border-color:var(--ink)}
+
+.rooms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.rooms{grid-template-columns:1fr}}
+.room{
+  display:flex;flex-direction:column;gap:6px;text-align:left;
+  padding:12px 14px;border:2px solid var(--line);border-radius:3px;
+  background:var(--paper);cursor:pointer;font:inherit;color:var(--pencil);
+  transition:transform .12s,border-color .12s,box-shadow .12s;
+}
+.room:hover{transform:translateY(-2px);border-color:var(--ink-soft);
+  box-shadow:3px 4px 0 rgba(27,58,99,.14)}
+.room:focus-visible{outline:3px solid #f2b705;outline-offset:3px}
+.room .rname{font-size:15px;font-weight:600;color:var(--ink)}
+.room .rstat{font-size:12px;color:var(--ink-soft)}
+.room .rbadge{align-self:flex-start;font-size:10.5px;letter-spacing:.05em;
+  text-transform:uppercase;padding:1px 8px;border-radius:9px;border:1.5px solid currentColor}
+.room.free .rbadge{color:#2f7d4f}
+.room.half .rbadge{color:#0b6b8c}
+.room.full .rbadge{color:var(--ink-red)}
+
+.local-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:6px}
+@media (max-width:760px){.local-modes{grid-template-columns:1fr 1fr}}
+.lmode{
+  display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;
+  padding:12px 8px;border:2px solid var(--line);border-radius:3px;background:var(--paper);
+  cursor:pointer;font:inherit;color:var(--pencil);transition:transform .12s,border-color .12s;
+}
+.lmode:hover{transform:translateY(-2px);border-color:var(--ink-soft)}
+.lmode .ava{width:62px;height:62px;border-radius:50%;border:2.5px solid currentColor;
+  overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--paper)}
+.lmode .ava svg{width:100%;height:100%;display:block}
+.lmode .t{font-size:14px;font-weight:600;color:var(--ink);line-height:1.2}
+.lmode .d{font-size:11.5px;color:var(--ink-soft);line-height:1.3}
+.lmode.two{color:var(--ink)} .lmode.easy{color:#2f7d4f}
+.lmode.normal{color:#0b6b8c} .lmode.hard{color:var(--ink-red)}
+
+.divider{display:flex;align-items:center;gap:12px;margin:18px 0 12px;
+  font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* ---------- HUD ---------- */
+.hud{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch;
+  margin-bottom:16px}
+@media (max-width:760px){.hud{grid-template-columns:1fr;gap:8px}.hud .vs{justify-self:center}}
+.fighter{display:flex;gap:10px;align-items:center;position:relative;min-width:0;
+  border:2.5px solid var(--ink);border-radius:3px;padding:9px 12px;
+  background:rgba(255,255,255,.62);box-shadow:3px 3px 0 rgba(27,58,99,.13);
+  transition:box-shadow .18s,transform .18s}
+.fighter.red{border-color:var(--ink-red);flex-direction:row-reverse;text-align:right}
+.fighter.active{transform:translateY(-2px);box-shadow:4px 6px 0 rgba(27,58,99,.22)}
+.fighter .ava{width:58px;height:58px;flex:0 0 58px;border-radius:50%;
+  border:2.5px solid currentColor;background:var(--paper);overflow:hidden;
+  display:flex;align-items:center;justify-content:center}
+.fighter.blue .ava{color:var(--ink)} .fighter.red .ava{color:var(--ink-red)}
+.fighter .ava svg{width:100%;height:100%;display:block}
+.fighter .info{min-width:0;flex:1}
+.fighter .name{font-size:15px;line-height:1.2;color:var(--ink);font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fighter.red .name{color:var(--ink-red)}
+.fighter .meta{font-size:11.5px;color:var(--ink-soft);margin-top:1px}
+.fighter .num{font-size:23px;line-height:1;font-family:ui-monospace,Consolas,monospace;
+  color:var(--pencil);margin-top:4px}
+.fighter .num small{font-size:11px;color:var(--ink-soft);margin-left:2px}
+.wins{display:flex;gap:5px;margin-top:5px}
+.fighter.red .wins{justify-content:flex-end}
+.wins i{display:block;width:14px;height:14px;border-radius:50%;
+  border:2px solid currentColor;opacity:.3;transition:all .2s}
+.fighter.blue .wins i{color:var(--ink)} .fighter.red .wins i{color:var(--ink-red)}
+.wins i.on{opacity:1}
+.fighter.blue .wins i.on{background:var(--ink)} .fighter.red .wins i.on{background:var(--ink-red)}
+.vs{align-self:center;font-size:18px;color:var(--ink-soft);letter-spacing:.14em;
+  font-weight:600;padding:0 4px}
+.turn-tag{position:absolute;top:-11px;left:14px;font-size:10.5px;letter-spacing:.07em;
+  text-transform:uppercase;padding:1px 9px;border-radius:9px;background:var(--paper);
+  border:1.5px solid currentColor;color:var(--ink)}
+.fighter.red .turn-tag{left:auto;right:14px;color:var(--ink-red)}
+.you-mark{font-size:10px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--ink-soft);border:1px dashed currentColor;border-radius:8px;padding:0 6px;
+  margin-left:6px}
+
+/* ---------- поле ---------- */
+.play{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;align-items:start}
+@media (max-width:900px){.play{grid-template-columns:1fr}}
+.board-wrap{position:relative}
+canvas{display:block;width:100%;height:auto;border:2px solid var(--ink);
+  background:var(--paper);box-shadow:2px 3px 0 rgba(27,58,99,.1)}
+.dice-row{display:flex;gap:14px;align-items:center;margin-top:16px;flex-wrap:wrap;min-height:70px}
+.die{width:60px;height:60px;border-radius:11px;
+  background:linear-gradient(145deg,#ffe066,#f2b705);
+  box-shadow:0 3px 0 #c99304, 0 5px 12px rgba(0,0,0,.22), inset 0 2px 0 rgba(255,255,255,.55);
+  position:relative}
+.die.rolling{animation:roll .55s cubic-bezier(.3,1.4,.5,1)}
+@keyframes roll{0%{transform:rotate(0)}35%{transform:rotate(200deg) scale(1.14)}
+  70%{transform:rotate(340deg) scale(.95)}100%{transform:rotate(360deg)}}
+.pip{position:absolute;width:11px;height:11px;border-radius:50%;background:#1b1b1b;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.45);transform:translate(-50%,-50%)}
+.msg{font-size:14.5px;line-height:1.4;flex:1;min-width:170px}
+.msg b{color:var(--ink)} .msg.red b{color:var(--ink-red)}
+.hint{font-size:12.5px;color:var(--ink-soft);margin-top:8px;min-height:1.3em}
+
+.side{display:flex;flex-direction:column;gap:14px}
+.tools{display:flex;flex-direction:column;gap:8px}
+.btn{font:inherit;font-size:15px;padding:10px 14px;border-radius:2px;cursor:pointer;
+  border:2px solid var(--ink);background:var(--paper);color:var(--ink);
+  box-shadow:2px 3px 0 rgba(27,58,99,.2);transition:transform .08s,box-shadow .08s}
+.btn:hover{background:#eef4fa}
+.btn:active{transform:translate(2px,3px);box-shadow:none}
+.btn.primary{background:var(--ink);color:#fff}
+.btn.primary:hover{background:#122c4d}
+.btn.ghost{border-style:dashed;font-size:13px;padding:8px 12px;box-shadow:none}
+.btn:disabled{cursor:not-allowed;opacity:.4;box-shadow:2px 3px 0 rgba(27,58,99,.08)}
+.btn:focus-visible{outline:3px solid #f2b705;outline-offset:3px}
+
+.solved{margin-top:4px;border:1.5px dashed var(--ink-soft);border-radius:2px;
+  padding:9px 12px;background:rgba(255,255,255,.6);display:none;flex-direction:column;gap:8px;
+  font-size:13px;line-height:1.4}
+.solved.show{display:flex}
+.solved p{margin:0;color:#3a3a3a}
+.solved b{color:var(--ink)}
+
+.room-info{border-top:1.5px solid var(--rule);padding-top:10px;font-size:12.5px;
+  color:var(--ink-soft);line-height:1.5}
+.room-info b{color:var(--ink)}
+.spectators{margin-top:6px}
+
+.rules{font-size:13px;line-height:1.5;color:#3a3a3a;border-top:1.5px solid var(--rule);padding-top:10px}
+.rules summary{cursor:pointer;color:var(--ink);font-size:13.5px;font-weight:600}
+.rules ol{margin:8px 0 0;padding-left:18px}
+.rules li{margin-bottom:5px}
+.rules .footnote{margin-top:8px;font-size:12px;color:var(--ink-soft);font-style:italic}
+
+.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+  background:rgba(253,252,247,.88);backdrop-filter:blur(1.5px);padding:20px;
+  text-align:center;z-index:5}
+.overlay.show{display:flex}
+.overlay .box{border:2.5px solid var(--ink);padding:20px 24px;background:var(--paper);
+  box-shadow:4px 5px 0 rgba(27,58,99,.15);max-width:430px}
+.overlay h2{margin:0 0 6px;font-size:23px;color:var(--ink);font-weight:400}
+.overlay .res{font-size:14.5px;margin:10px 0 16px;line-height:1.5}
+.overlay.win-red .box{border-color:var(--ink-red)}
+.overlay.win-red h2{color:var(--ink-red)}
+.trophy{display:flex;justify-content:center;margin:2px auto 10px;width:104px;height:104px}
+.trophy svg{width:100%;height:100%;overflow:visible}
+.trophy .shine{transform-origin:56px 40px;animation:trophyPulse 2.4s ease-in-out infinite}
+@keyframes trophyPulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.06)}}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:40;
+  background:var(--ink);color:#fff;font-size:13.5px;padding:10px 16px;border-radius:3px;
+  box-shadow:0 6px 18px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+.toast.err{background:var(--ink-red)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="head">
+    <h1>Прямоугольники</h1>
+    <p class="sub"><span class="net-dot" id="netDot"></span>Сетевая игра: три стола, два игрока и наблюдатели. Битва идёт до двух побед.</p>
+    <button class="btn-new" id="leaveBtn" type="button" style="display:none">Выйти из стола</button>
+  </div>
+
+  <section class="setup" id="setup">
+    <h2>Ваше имя</h2>
+    <div class="row">
+      <label for="playerName">Имя на столе</label>
+      <input type="text" id="playerName" maxlength="20" placeholder="Игрок" autocomplete="off">
+    </div>
+
+    <h2>Столы</h2>
+    <div class="rooms" id="rooms"></div>
+
+    <div class="divider">или играйте локально</div>
+    <div class="local-modes" id="localModes">
+      <button class="lmode two" type="button" data-mode="two">
+        <span class="ava" id="avaTwo"></span><span class="t">Два игрока</span>
+        <span class="d">На одном экране</span>
+      </button>
+      <button class="lmode easy" type="button" data-mode="easy">
+        <span class="ava" id="avaEasy"></span><span class="t">Лёгкий</span>
+        <span class="d">Лягушонок Квак</span>
+      </button>
+      <button class="lmode normal" type="button" data-mode="normal">
+        <span class="ava" id="avaNormal"></span><span class="t">Средний</span>
+        <span class="d">Кот Баюн</span>
+      </button>
+      <button class="lmode hard" type="button" data-mode="hard">
+        <span class="ava" id="avaHard"></span><span class="t">Тяжёлый</span>
+        <span class="d">Гриб Боровик</span>
+      </button>
+    </div>
+  </section>
+
+  <div class="hud" id="hud">
+    <div class="fighter red" id="fighterB">
+      <div class="ava" id="avaB"></div>
+      <div class="info">
+        <div class="name" id="nameB">Соперник</div>
+        <div class="meta" id="metaB">ожидание</div>
+        <div class="num"><span id="scoreB">0</span><small>клеток</small></div>
+        <div class="wins" id="winsB" aria-label="Побед у красного"></div>
+      </div>
+    </div>
+    <div class="vs">VS</div>
+    <div class="fighter blue" id="fighterA">
+      <div class="ava" id="avaA"></div>
+      <div class="info">
+        <div class="name" id="nameA">Вы</div>
+        <div class="meta" id="metaA">синий</div>
+        <div class="num"><span id="scoreA">0</span><small>клеток</small></div>
+        <div class="wins" id="winsA" aria-label="Побед у синего"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="play">
+    <div>
+      <div class="board-wrap">
+        <canvas id="board" width="1440" height="1000" aria-label="Клетчатый лист с прямоугольниками двух игроков"></canvas>
+        <div class="overlay" id="overlay">
+          <div class="box">
+            <div class="trophy" id="ovTrophy"></div>
+            <h2 id="ovTitle">Раунд окончен</h2>
+            <div class="res" id="ovText"></div>
+            <button class="btn primary" id="ovAgain" type="button">Следующий раунд</button>
+          </div>
+        </div>
+      </div>
+      <div class="dice-row">
+        <div class="die" id="die1" aria-label="Первый кубик"></div>
+        <div class="die" id="die2" aria-label="Второй кубик"></div>
+        <div class="msg" id="msg">Выберите стол, чтобы начать.</div>
+      </div>
+      <div class="hint" id="hint"></div>
+    </div>
+
+    <div class="side">
+      <div class="tools">
+        <button class="btn primary" id="rollBtn" type="button">Бросок</button>
+        <button class="btn" id="skipBtn" type="button" disabled>Пропустить ход</button>
+      </div>
+
+      <div class="solved" id="solvedNote">
+        <p id="solvedText"></p>
+        <button class="btn ghost" id="resignBtn" type="button">Закончить игру</button>
+      </div>
+
+      <div class="room-info" id="roomInfo" style="display:none"></div>
+
+      <details class="rules">
+        <summary>Правила</summary>
+        <ol>
+          <li>Игроки ходят по очереди и бросают по два кубика.</li>
+          <li>Выпавшие числа — стороны прямоугольника в клетках (5 и 3 → 5×3).</li>
+          <li>Первая фигура накрывает свою стартовую точку в углу.</li>
+          <li>Дальше фигура ставится вплотную к своим, без зазоров.</li>
+          <li>Если ставить некуда — ход переходит сопернику.</li>
+          <li>Побеждает тот, у кого больше территории. Матч — до двух побед.</li>
+        </ol>
+        <p class="footnote">Поворот фигуры — Пробел, Tab или R. Наблюдатели видят поле, но не ходят.</p>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- константы поля ---------- */
+var COLS = 24, ROWS = 16;
+var CELL = 60, PAD = 30;
+var W = PAD * 2 + COLS * CELL;
+var H = PAD * 2 + ROWS * CELL;
+var BLUE = "#1b3a63", RED = "#b4292b";
+var FREE = 0, OWN_A = 1, OWN_B = 2;
+
+var canvas = document.getElementById("board");
+var ctx = canvas.getContext("2d");
+canvas.width = W; canvas.height = H;
+
+/* ---------- состояние ---------- */
+var S = {
+  grid: emptyGrid(),
+  turn: OWN_A,
+  phase: "idle",
+  dice: [0, 0],
+  rotated: false,
+  hover: null,
+  cells: {1: 0, 2: 0},
+  wins: {1: 0, 2: 0},
+  roundNo: 1,
+  over: false,
+  matchOver: false,
+  lastEvent: "",
+  names: {1: "Вы", 2: "Соперник"},
+  mode: "two",          /* two | easy | normal | hard | net */
+  roomId: null,
+  mySlot: 0,            /* 1 или 2 в сети, 0 — наблюдатель */
+  role: "player",       /* player | spectator */
+  aiThinking: false,
+  connected: false
+};
+
+function emptyGrid(){
+  var g = [];
+  for (var r = 0; r < ROWS; r++) g.push(new Array(COLS).fill(FREE));
+  return g;
+}
+
+/* ---------- аватары ---------- */
+var AVATARS = {
+  two: '<svg viewBox="0 0 100 100" role="img" aria-label="Два игрока"><circle cx="34" cy="34" r="15" fill="none" stroke="#1b3a63" stroke-width="3.5"/><path d="M16 88c0-12 8-20 18-20s18 8 18 20" fill="none" stroke="#1b3a63" stroke-width="3.5" stroke-linecap="round"/><circle cx="68" cy="38" r="13" fill="none" stroke="#b4292b" stroke-width="3.5"/><path d="M52 90c0-10 7-17 16-17s16 7 16 17" fill="none" stroke="#b4292b" stroke-width="3.5" stroke-linecap="round"/></svg>',
+  easy: '<svg viewBox="0 0 100 100" role="img" aria-label="Лягушонок"><ellipse cx="50" cy="58" rx="34" ry="29" fill="#b8e6a3" stroke="#2f7d4f" stroke-width="3.5"/><circle cx="34" cy="36" r="13" fill="#fdfcf7" stroke="#2f7d4f" stroke-width="3"/><circle cx="66" cy="36" r="13" fill="#fdfcf7" stroke="#2f7d4f" stroke-width="3"/><circle cx="35" cy="37" r="5.5" fill="#1b1b1b"/><circle cx="65" cy="37" r="5.5" fill="#1b1b1b"/><circle cx="37" cy="35" r="1.8" fill="#fff"/><circle cx="67" cy="35" r="1.8" fill="#fff"/><path d="M34 66q16 14 32 0" fill="none" stroke="#2f7d4f" stroke-width="3.5" stroke-linecap="round"/><circle cx="26" cy="58" r="3" fill="#e2707a" opacity=".7"/><circle cx="74" cy="58" r="3" fill="#e2707a" opacity=".7"/></svg>',
+  normal: '<svg viewBox="0 0 100 100" role="img" aria-label="Кот"><path d="M28 30 24 10l18 12z" fill="#d6e8f5" stroke="#0b6b8c" stroke-width="3" stroke-linejoin="round"/><path d="M72 30 76 10 58 22z" fill="#d6e8f5" stroke="#0b6b8c" stroke-width="3" stroke-linejoin="round"/><circle cx="50" cy="55" r="30" fill="#e8f2fa" stroke="#0b6b8c" stroke-width="3.5"/><ellipse cx="39" cy="50" rx="5" ry="6.5" fill="#1b1b1b"/><ellipse cx="61" cy="50" rx="5" ry="6.5" fill="#1b1b1b"/><path d="M50 60l-4 5h8z" fill="#e2707a"/><path d="M50 65q-8 9-15 2M50 65q8 9 15 2" fill="none" stroke="#0b6b8c" stroke-width="2.5" stroke-linecap="round"/><path d="M18 52h12M18 60h12M70 52h12M70 60h12" stroke="#0b6b8c" stroke-width="2" stroke-linecap="round" opacity=".7"/></svg>',
+  hard: '<svg viewBox="0 0 100 100" role="img" aria-label="Гриб"><path d="M14 46C14 24 31 10 50 10s36 14 36 36z" fill="#e8a3a3" stroke="#b4292b" stroke-width="3.5" stroke-linejoin="round"/><circle cx="36" cy="28" r="5.5" fill="#fdfcf7"/><circle cx="62" cy="24" r="4.5" fill="#fdfcf7"/><circle cx="52" cy="38" r="4" fill="#fdfcf7"/><path d="M35 46h30v26q0 14-15 14T35 72z" fill="#fbf2dc" stroke="#b4292b" stroke-width="3.5"/><ellipse cx="43" cy="60" rx="3" ry="4.5" fill="#1b1b1b"/><ellipse cx="57" cy="60" rx="3" ry="4.5" fill="#1b1b1b"/><path d="M45 72q5 4 10 0" fill="none" stroke="#8a4a1f" stroke-width="2.5" stroke-linecap="round"/></svg>',
+  net: '<svg viewBox="0 0 100 100" role="img" aria-label="Сетевая игра"><circle cx="30" cy="34" r="11" fill="none" stroke="#1b3a63" stroke-width="3.5"/><circle cx="70" cy="34" r="11" fill="none" stroke="#b4292b" stroke-width="3.5"/><path d="M14 84c0-9 7-16 16-16s16 7 16 16" fill="none" stroke="#1b3a63" stroke-width="3.5" stroke-linecap="round"/><path d="M54 84c0-9 7-16 16-16s16 7 16 16" fill="none" stroke="#b4292b" stroke-width="3.5" stroke-linecap="round"/><path d="M42 30h16" stroke="#5a7391" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4"/></svg>'
+};
+
+var TROPHY = '<svg viewBox="0 0 112 112" role="img" aria-label="Победа">' +
+  '<g class="shine"><circle cx="26" cy="26" r="3.4" fill="#f2b705"/><circle cx="90" cy="34" r="2.6" fill="#f2b705"/>' +
+  '<path d="M20 18l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f2b705" opacity=".85"/>' +
+  '<path d="M88 12l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#f2b705" opacity=".7"/></g>' +
+  '<path d="M26 26h60v10a26 26 0 0 1-26 26h-8a26 26 0 0 1-26-26z" fill="none" stroke="#c99304" stroke-width="4.5" stroke-linejoin="round"/>' +
+  '<path d="M26 30H14v6a14 14 0 0 0 14 14M86 30h12v6a14 14 0 0 1-14 14" fill="none" stroke="#c99304" stroke-width="4.5" stroke-linecap="round"/>' +
+  '<path d="M50 62h12v14H50z" fill="#c99304"/><path d="M38 86h36v8H38z" fill="none" stroke="#c99304" stroke-width="4.5" stroke-linejoin="round"/>' +
+  '<path d="M56 34l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#f2b705"/></svg>';
+
+/* ---------- геометрия ---------- */
+function cellX(c){ return PAD + c * CELL; }
+function cellY(r){ return PAD + r * CELL; }
+
+function pixelToCell(px, py){
+  var c = Math.floor((px - PAD) / CELL);
+  var r = Math.floor((py - PAD) / CELL);
+  if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return null;
+  return { r: r, c: c };
+}
+
+/* ---------- правила (локальная проверка для превью) ---------- */
+function rectDims(){
+  return S.rotated ? [S.dice[1], S.dice[0]] : [S.dice[0], S.dice[1]];
+}
+
+function canPlace(r, c, w, h){
+  if (c + w > COLS || r < 0 || r + h > ROWS) return false;
+  for (var i = 0; i < h; i++){
+    for (var j = 0; j < w; j++){
+      if (S.grid[r + i][c + j] !== FREE) return false;
+    }
+  }
+  return true;
+}
+
+function startPoint(owner){
+  return owner === OWN_A ? { r: ROWS - 1, c: COLS - 1 } : { r: 0, c: 0 };
+}
+
+function hasOwnFigures(owner){
+  for (var r = 0; r < ROWS; r++){
+    for (var c = 0; c < COLS; c++) if (S.grid[r][c] === owner) return true;
+  }
+  return false;
+}
+
+function coversStart(owner, r, c, w, h){
+  var sp = startPoint(owner);
+  return sp.r >= r && sp.r < r + h && sp.c >= c && sp.c < c + w;
+}
+
+function touchesOwn(owner, r, c, w, h){
+  for (var i = 0; i < h; i++){
+    for (var j = 0; j < w; j++){
+      var rr = r + i, cc = c + j;
+      var nb = [[rr-1,cc],[rr+1,cc],[rr,cc-1],[rr,cc+1]];
+      for (var q = 0; q < 4; q++){
+        var nr = nb[q][0], nc = nb[q][1];
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+        if (S.grid[nr][nc] === owner) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function ruleOk(owner, r, c, w, h){
+  if (!canPlace(r, c, w, h)) return false;
+  if (!hasOwnFigures(owner)) return coversStart(owner, r, c, w, h);
+  return touchesOwn(owner, r, c, w, h);
+}
+
+/* ---------- отрисовка ---------- */
+function drawGrid(){
+  ctx.fillStyle = "#fdfcf7";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "#c9d9e4";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (var c = 0; c <= COLS; c++){
+    var x = cellX(c) + 0.5;
+    ctx.moveTo(x, PAD); ctx.lineTo(x, PAD + ROWS * CELL);
+  }
+  for (var r = 0; r <= ROWS; r++){
+    var y = cellY(r) + 0.5;
+    ctx.moveTo(PAD, y); ctx.lineTo(PAD + COLS * CELL, y);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = "#1b3a63";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(PAD - 1.5, PAD - 1.5, COLS * CELL + 3, ROWS * CELL + 3);
+
+  drawStartPoints();
+}
+
+function drawStartPoints(){
+  [[OWN_A, BLUE], [OWN_B, RED]].forEach(function(pair){
+    var owner = pair[0], color = pair[1];
+    var sp = startPoint(owner);
+    if (S.grid[sp.r][sp.c] !== FREE) return;
+    var cx = cellX(sp.c) + CELL / 2;
+    var cy = cellY(sp.r) + CELL / 2;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(cx, cy, CELL * 0.17, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.85)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, CELL * 0.17, 0, Math.PI * 2); ctx.stroke();
+  });
+}
+
+function drawFilled(){
+  for (var r = 0; r < ROWS; r++){
+    for (var c = 0; c < COLS; c++){
+      var v = S.grid[r][c];
+      if (!v) continue;
+      ctx.fillStyle = v === OWN_A ? "rgba(27,58,99,.13)" : "rgba(180,41,43,.12)";
+      ctx.fillRect(cellX(c), cellY(r), CELL, CELL);
+    }
+  }
+}
+
+function drawRectBorders(){
+  var dirs = [[-1,0],[0,1],[1,0],[0,-1]];
+  ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (var pass = 0; pass < 2; pass++){
+    var owner = pass === 0 ? OWN_A : OWN_B;
+    ctx.strokeStyle = owner === OWN_A ? BLUE : RED;
+    ctx.beginPath();
+    for (var r = 0; r < ROWS; r++){
+      for (var c = 0; c < COLS; c++){
+        if (S.grid[r][c] !== owner) continue;
+        for (var k = 0; k < 4; k++){
+          var dr = dirs[k][0], dc = dirs[k][1];
+          var nr = r + dr, nc = c + dc;
+          var outside = nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS || S.grid[nr][nc] !== owner;
+          if (!outside) continue;
+          var jitter = (r * 7 + c * 13 + k * 3) % 3;
+          var x1, y1, x2, y2;
+          if (dr === -1){ x1 = cellX(c); y1 = cellY(r); x2 = cellX(c+1); y2 = cellY(r); }
+          else if (dr === 1){ x1 = cellX(c); y1 = cellY(r+1); x2 = cellX(c+1); y2 = cellY(r+1); }
+          else if (dc === -1){ x1 = cellX(c); y1 = cellY(r); x2 = cellX(c); y2 = cellY(r+1); }
+          else { x1 = cellX(c+1); y1 = cellY(r); x2 = cellX(c+1); y2 = cellY(r+1); }
+          ctx.moveTo(x1 + (dr ? 0 : jitter * 0.5), y1 + (dc ? 0 : jitter * 0.5));
+          ctx.lineTo(x2 - (dr ? 0 : jitter * 0.5), y2 - (dc ? 0 : jitter * 0.5));
+        }
+      }
+    }
+    ctx.stroke();
+  }
+}
+
+function drawAreas(){
+  var seen = [];
+  for (var i = 0; i < ROWS; i++) seen.push(new Array(COLS).fill(false));
+  var boxes = [];
+  for (var r2 = 0; r2 < ROWS; r2++){
+    for (var c2 = 0; c2 < COLS; c2++){
+      if (!S.grid[r2][c2] || seen[r2][c2]) continue;
+      var owner = S.grid[r2][c2];
+      var stack = [[r2, c2]];
+      var minR = r2, maxR = r2, minC = c2, maxC = c2, n = 0;
+      seen[r2][c2] = true;
+      while (stack.length){
+        var cur = stack.pop();
+        var cr = cur[0], cc = cur[1];
+        n++;
+        if (cr < minR) minR = cr;
+        if (cr > maxR) maxR = cr;
+        if (cc < minC) minC = cc;
+        if (cc > maxC) maxC = cc;
+        var nb = [[cr-1,cc],[cr+1,cc],[cr,cc-1],[cr,cc+1]];
+        for (var q = 0; q < 4; q++){
+          var rr = nb[q][0], ccc = nb[q][1];
+          if (rr < 0 || rr >= ROWS || ccc < 0 || ccc >= COLS) continue;
+          if (seen[rr][ccc] || S.grid[rr][ccc] !== owner) continue;
+          seen[rr][ccc] = true;
+          stack.push([rr, ccc]);
+        }
+      }
+      var boxArea = (maxR - minR + 1) * (maxC - minC + 1);
+      if (boxArea === n) boxes.push({owner: owner, minR: minR, maxR: maxR, minC: minC, maxC: maxC, n: n});
+    }
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  boxes.forEach(function(b){
+    var w = b.maxC - b.minC + 1, h = b.maxR - b.minR + 1;
+    if (w * h < 4) return;
+    var cx = cellX(b.minC) + w * CELL / 2;
+    var cy = cellY(b.minR) + h * CELL / 2;
+    ctx.fillStyle = b.owner === OWN_A ? BLUE : RED;
+    var size = Math.min(CELL * 1.05, Math.sqrt(w * h * CELL * CELL) * 0.42);
+    ctx.font = "600 " + size + "px 'Segoe Print','Bradley Hand','Comic Sans MS',cursive";
+    ctx.fillText(String(b.n), cx, cy);
+  });
+}
+
+function drawHover(){
+  if (!S.hover) return;
+  var w = S.hover.w, h = S.hover.h;
+  var owner = S.hover.owner;
+  var ok = ruleOk(owner, S.hover.r, S.hover.c, w, h);
+  var r = S.hover.r, c = S.hover.c;
+
+  ctx.save();
+  ctx.fillStyle = ok
+    ? (owner === OWN_A ? "rgba(27,58,99,.22)" : "rgba(180,41,43,.20)")
+    : "rgba(120,120,120,.18)";
+  ctx.fillRect(cellX(c), cellY(r), w * CELL, h * CELL);
+  ctx.strokeStyle = ok ? (owner === OWN_A ? BLUE : RED) : "#8a8a8a";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([7, 5]);
+  ctx.strokeRect(cellX(c) + 1.5, cellY(r) + 1.5, w * CELL - 3, h * CELL - 3);
+  ctx.setLineDash([]);
+  if (!ok){
+    ctx.strokeStyle = "rgba(150,40,40,.55)";
+    ctx.lineWidth = 4;
+    var cx = cellX(c) + w * CELL / 2, cy = cellY(r) + h * CELL / 2;
+    var s = Math.min(w * CELL, h * CELL) * 0.22;
+    ctx.beginPath();
+    ctx.moveTo(cx - s, cy - s); ctx.lineTo(cx + s, cy + s);
+    ctx.moveTo(cx + s, cy - s); ctx.lineTo(cx - s, cy + s);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function draw(){
+  drawGrid();
+  drawFilled();
+  drawRectBorders();
+  drawAreas();
+  drawHover();
+}
+
+/* ---------- кубики ---------- */
+var PIPS = {
+  1: [[50, 50]],
+  2: [[28, 28], [72, 72]],
+  3: [[26, 26], [50, 50], [74, 74]],
+  4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+  5: [[27, 27], [73, 27], [50, 50], [27, 73], [73, 73]],
+  6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]]
+};
+
+function renderDie(el, value){
+  el.innerHTML = "";
+  var pips = value && PIPS[value] ? PIPS[value] : [];
+  pips.forEach(function(p){
+    var d = document.createElement("div");
+    d.className = "pip";
+    d.style.left = p[0] + "%";
+    d.style.top = p[1] + "%";
+    el.appendChild(d);
+  });
+  el.setAttribute("aria-label", value ? "Кубик: " + value : "Кубик не брошен");
+}
+
+function rollOnce(){ return 1 + Math.floor(Math.random() * 6); }
+
+/* ---------- элементы ---------- */
+var elMsg = document.getElementById("msg");
+var elHint = document.getElementById("hint");
+var elRoll = document.getElementById("rollBtn");
+var elSkip = document.getElementById("skipBtn");
+var elScoreA = document.getElementById("scoreA");
+var elScoreB = document.getElementById("scoreB");
+var elOverlay = document.getElementById("overlay");
+var elOvTitle = document.getElementById("ovTitle");
+var elOvText = document.getElementById("ovText");
+var elDie1 = document.getElementById("die1");
+var elDie2 = document.getElementById("die2");
+var elToast = document.getElementById("toast");
+var elDot = document.getElementById("netDot");
+var elSetup = document.getElementById("setup");
+var elRooms = document.getElementById("rooms");
+var elRoomInfo = document.getElementById("roomInfo");
+var elLeave = document.getElementById("leaveBtn");
+
+function toast(text, isErr){
+  elToast.textContent = text;
+  elToast.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function(){ elToast.className = "toast"; }, 2600);
+}
+
+function setMsg(html, isRed){
+  elMsg.innerHTML = html;
+  elMsg.className = "msg" + (isRed ? " red" : "");
+}
+
+function amIPlayer(){
+  return S.mode !== "net" || (S.role === "player" && S.mySlot > 0);
+}
+
+function myOwner(){
+  if (S.mode === "net") return S.mySlot === 2 ? OWN_B : OWN_A;
+  return OWN_A;
+}
+
+function isMyTurn(){
+  if (!amIPlayer()) return false;
+  if (S.mode === "net") return S.turn === S.mySlot;
+  return S.turn === OWN_A;
+}
+
+/* ---------- панели ---------- */
+function updatePanels(){
+  elScoreA.textContent = S.cells[1];
+  elScoreB.textContent = S.cells[2];
+
+  var pa = Math.round(S.cells[1] / (COLS * ROWS) * 100);
+  var pb = Math.round(S.cells[2] / (COLS * ROWS) * 100);
+
+  var nameA = S.names[1] || "—";
+  var nameB = S.names[2] || "—";
+
+  var nameAEl = document.getElementById("nameA");
+  var nameBEl = document.getElementById("nameB");
+  nameAEl.textContent = nameA;
+  nameBEl.textContent = nameB;
+
+  if (S.mode === "net"){
+    if (S.mySlot === 1) nameAEl.innerHTML = nameA + ' <span class="you-mark">вы</span>';
+    if (S.mySlot === 2) nameBEl.innerHTML = nameB + ' <span class="you-mark">вы</span>';
+  }
+
+  document.getElementById("metaA").textContent = pa + "% листа";
+  document.getElementById("metaB").textContent = pb + "% листа";
+
+  var fa = document.getElementById("fighterA");
+  var fb = document.getElementById("fighterB");
+  fa.classList.toggle("active", S.phase === "placing" && S.turn === OWN_A);
+  fb.classList.toggle("active", S.phase === "placing" && S.turn === OWN_B);
+
+  var ta = fa.querySelector(".turn-tag");
+  var tb = fb.querySelector(".turn-tag");
+  if (ta) ta.remove();
+  if (tb) tb.remove();
+  if (S.phase === "placing"){
+    var tag = document.createElement("span");
+    tag.className = "turn-tag";
+    tag.textContent = "ходит";
+    (S.turn === OWN_A ? fa : fb).appendChild(tag);
+  }
+
+  renderWins();
+
+  var canRoll = S.phase === "idle" && !S.over && isMyTurn();
+  elRoll.disabled = !canRoll;
+  elSkip.disabled = !(S.phase === "placing" && isMyTurn() && !S.over);
+
+  updateSolvedNote();
+  renderRoomInfo();
+}
+
+function renderWins(){
+  [["winsA", S.wins[1]], ["winsB", S.wins[2]]].forEach(function(pair){
+    var box = document.getElementById(pair[0]);
+    if (!box) return;
+    box.innerHTML = "";
+    for (var i = 0; i < 2; i++){
+      var d = document.createElement("i");
+      if (i < pair[1]) d.className = "on";
+      box.appendChild(d);
+    }
+    box.setAttribute("aria-label", "Побед: " + pair[1] + " из 2");
+  });
+}
+
+function renderRoomInfo(){
+  if (S.mode !== "net" || !S.roomId){ elRoomInfo.style.display = "none"; return; }
+  elRoomInfo.style.display = "";
+  var role = S.role === "spectator" ? "наблюдатель" : "игрок";
+  var html = "<b>" + S.roomId.replace("room", "Стол ") + "</b> · вы " + role +
+             " · раунд " + S.roundNo;
+  if (S.lastEvent) html += "<br>" + S.lastEvent;
+  elRoomInfo.innerHTML = html;
+}
+
+/* ---------- плашка «партия решена» ---------- */
+function updateSolvedNote(){
+  var el = document.getElementById("solvedNote");
+  var elText = document.getElementById("solvedText");
+  if (!el) return;
+  var half = (COLS * ROWS) / 2;
+  var owner = 0;
+  if (S.cells[1] > half) owner = 1;
+  else if (S.cells[2] > half) owner = 2;
+
+  if (!owner || S.over){
+    el.classList.remove("show");
+    return;
+  }
+  var leader = owner === 1 ? (S.names[1] || "Синий") : (S.names[2] || "Красный");
+  elText.innerHTML = "<b>" + leader + "</b> занял больше половины листа (" +
+    S.cells[owner] + " из " + (COLS * ROWS) + "). Раунд можно закончить досрочно.";
+  el.classList.add("show");
+}
+
+/* ---------- конец раунда ---------- */
+function showResult(){
+  var a = S.cells[1], b = S.cells[2];
+  var total = COLS * ROWS;
+  var winner = a === b ? 0 : (a > b ? 1 : 2);
+
+  elOverlay.classList.add("show");
+  elOverlay.classList.remove("win-red");
+  document.getElementById("ovTrophy").innerHTML = winner ? TROPHY : "";
+
+  var whoA = S.names[1] || "Синий";
+  var whoB = S.names[2] || "Красный";
+
+  var title, text;
+  if (!winner){
+    title = "Ничья в раунде";
+    text = "У обоих по " + a + " клеток из " + total + ".";
+  } else {
+    var winName = winner === 1 ? whoA : whoB;
+    title = "Раунд за " + winName;
+    if (winner === 2) elOverlay.classList.add("win-red");
+    text = whoA + " — " + a + " кл., " + whoB + " — " + b + " кл. Разница " +
+           Math.abs(a - b) + " клеток.";
+  }
+
+  if (S.matchOver){
+    var mw = S.wins[1] >= 2 ? whoA : whoB;
+    title = "Матч выиграл " + mw + "!";
+    if (S.wins[2] >= 2) elOverlay.classList.add("win-red");
+    text += " Счёт в матче " + S.wins[1] + " : " + S.wins[2] + ".";
+  } else {
+    text += " Счёт в матче " + S.wins[1] + " : " + S.wins[2] + ".";
+  }
+
+  elOvTitle.textContent = title;
+  elOvText.innerHTML = text;
+  document.getElementById("ovAgain").textContent = S.matchOver ? "Новый матч" : "Следующий раунд";
+  document.getElementById("ovAgain").disabled = !amIPlayer();
+  setMsg("<b>" + title + "</b> " + text);
+}
+
+/* ---------- сеть ---------- */
+var ws = null;
+var netQueue = [];
+
+function wsUrl(){
+  var proto = location.protocol === "https:" ? "wss:" : "ws:";
+  return proto + "//" + location.host + "/ws";
+}
+
+function connect(){
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+
+  try { ws = new WebSocket(wsUrl()); }
+  catch (e) { setConnected(false); return; }
+
+  ws.onopen = function(){
+    setConnected(true);
+    var name = document.getElementById("playerName").value.trim();
+    if (name) wsSend({ type: "setName", name: name });
+    while (netQueue.length) wsSend(netQueue.shift());
+  };
+
+  ws.onclose = function(){
+    setConnected(false);
+    S.connected = false;
+    if (S.mode === "net"){
+      setMsg("Связь с сервером потеряна. Переподключение…", true);
+      setTimeout(connect, 1500);
+    }
+  };
+
+  ws.onerror = function(){ setConnected(false); };
+
+  ws.onmessage = function(ev){
+    var msg;
+    try { msg = JSON.parse(ev.data); } catch (_) { return; }
+
+    if (msg.type === "hello"){ renderRooms(msg.rooms || []); return; }
+    if (msg.type === "rooms"){ renderRooms(msg.rooms || []); return; }
+    if (msg.type === "error"){ toast(msg.message, true); return; }
+    if (msg.type === "joined"){
+      S.roomId = msg.roomId;
+      S.role = msg.role;
+      S.mySlot = msg.slot;
+      return;
+    }
+    if (msg.type === "state"){ applyState(msg); return; }
+  };
+}
+
+function setConnected(on){
+  S.connected = on;
+  elDot.className = "net-dot" + (on ? " on" : "");
+}
+
+function wsSend(obj){
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+  else netQueue.push(obj);
+}
+
+function applyState(msg){
+  S.grid = msg.grid;
+  S.turn = msg.turn;
+  S.phase = msg.phase;
+  S.dice = msg.dice;
+  S.cells = msg.cells;
+  S.wins = msg.wins;
+  S.roundNo = msg.roundNo;
+  S.over = msg.over;
+  S.matchOver = msg.matchOver;
+  S.lastEvent = msg.lastEvent || "";
+  S.names = { 1: msg.names[1] || "—", 2: msg.names[2] || "—" };
+  if (msg.you){
+    S.role = msg.you.role;
+    S.mySlot = msg.you.slot;
+  }
+  S.mode = "net";
+  S.rotated = false;
+
+  if (S.role === "spectator"){
+    elSetup.style.display = "none";
+    elLeave.style.display = "";
+  }
+
+  renderDie(elDie1, S.dice[0]);
+  renderDie(elDie2, S.dice[1]);
+
+  if (S.phase === "placing" && isMyTurn() && S.dice[0] > 0){
+    var d = rectDims();
+    setMsg("Ваш ход: " + d[0] + "×" + d[1] + " (" + (d[0] * d[1]) + " клеток). Выберите место.");
+    elHint.textContent = "Клик — поставить. Пробел или Tab — повернуть.";
+  } else if (S.phase === "placing"){
+    var dn = rectDims();
+    setMsg("Ход " + (S.turn === 1 ? S.names[1] : S.names[2]) + ": " + dn[0] + "×" + dn[1]);
+    elHint.textContent = "";
+  } else if (!S.over){
+    setMsg(S.lastEvent || "Ожидание броска.");
+    elHint.textContent = isMyTurn() ? "Ваш бросок." : "Ждём соперника.";
+  }
+
+  updatePanels();
+  draw();
+
+  if (S.over){
+    showResult();
+  } else {
+    elOverlay.classList.remove("show");
+  }
+}
+
+/* ---------- список комнат ---------- */
+function renderRooms(list){
+  if (!elRooms) return;
+  elRooms.innerHTML = "";
+  list.forEach(function(room){
+    var n = room.players.length;
+    var cls = n >= 2 ? "full" : (n === 1 ? "half" : "free");
+    var badge = n >= 2 ? "наблюдение" : (n === 1 ? "ждём второго" : "свободно");
+    var stat = n === 0 ? "пусто" :
+      room.players.map(function(p){ return p.name; }).join(" · ") +
+      (room.spectators ? " · наблюдателей: " + room.spectators : "");
+
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "room " + cls;
+    b.innerHTML = '<span class="rname">' + room.name + '</span>' +
+                  '<span class="rbadge">' + badge + '</span>' +
+                  '<span class="rstat">' + stat + '</span>';
+    b.addEventListener("click", function(){ joinRoom(room.id); });
+    elRooms.appendChild(b);
+  });
+}
+
+function joinRoom(roomId){
+  var name = document.getElementById("playerName").value.trim() || "Игрок";
+  if (ws && ws.readyState === WebSocket.OPEN){
+    wsSend({ type: "setName", name: name });
+    wsSend({ type: "join", roomId: roomId, name: name });
+  } else {
+    netQueue.push({ type: "setName", name: name });
+    netQueue.push({ type: "join", roomId: roomId, name: name });
+    connect();
+  }
+  elSetup.style.display = "none";
+  elLeave.style.display = "";
+}
+
+function leaveRoom(){
+  if (ws && ws.readyState === WebSocket.OPEN) wsSend({ type: "leave" });
+  S.mode = "two";
+  S.roomId = null;
+  S.role = "player";
+  S.mySlot = 0;
+  elLeave.style.display = "none";
+  elSetup.style.display = "";
+  elOverlay.classList.remove("show");
+  localStart("two");
+}
+
+/* ---------- локальная игра ---------- */
+function localStart(mode){
+  S.mode = mode;
+  S.roomId = null;
+  S.role = "player";
+  S.mySlot = 0;
+  S.wins = { 1: 0, 2: 0 };
+  S.roundNo = 1;
+  S.names = { 1: "Вы", 2: mode === "two" ? "Игрок 2" : AI_INFO[mode].name };
+  setAvatars(mode);
+  elSetup.style.display = "none";
+  elLeave.style.display = mode === "two" ? "none" : "none";
+  resetRoundLocal();
+}
+
+var AI_INFO = {
+  easy: { name: "Лягушонок Квак" },
+  normal: { name: "Кот Баюн" },
+  hard: { name: "Гриб Боровик" }
+};
+
+function setAvatars(mode){
+  document.getElementById("avaA").innerHTML = AVATARS.two;
+  document.getElementById("avaB").innerHTML = mode === "two" ? AVATARS.two : AVATARS[mode];
+}
+
+function resetRoundLocal(){
+  S.grid = emptyGrid();
+  S.turn = OWN_A;
+  S.phase = "idle";
+  S.dice = [0, 0];
+  S.rotated = false;
+  S.hover = null;
+  S.cells = { 1: 0, 2: 0 };
+  S.over = false;
+  S.matchOver = false;
+  S.lastEvent = "";
+  S.aiThinking = false;
+
+  renderDie(elDie1, 0);
+  renderDie(elDie2, 0);
+  elOverlay.classList.remove("show", "win-red");
+  document.getElementById("ovTrophy").innerHTML = "";
+  setMsg("Раунд " + S.roundNo + ". Ваш бросок.");
+  elHint.textContent = "";
+  updatePanels();
+  draw();
+}
+
+/* ---------- ИИ ---------- */
+function candidateMoves(owner, w, h){
+  var out = [];
+  var first = !hasOwnFigures(owner);
+  for (var r = 0; r + h <= ROWS; r++){
+    for (var c = 0; c + w <= COLS; c++){
+      if (!canPlace(r, c, w, h)) continue;
+      if (first){
+        if (coversStart(owner, r, c, w, h)) out.push({ r: r, c: c, w: w, h: h });
+      } else if (touchesOwn(owner, r, c, w, h)){
+        out.push({ r: r, c: c, w: w, h: h });
+      }
+    }
+  }
+  return out;
+}
+
+function contactLength(owner, r, c, w, h){
+  var n = 0;
+  for (var i = 0; i < h; i++){
+    for (var j = 0; j < w; j++){
+      var rr = r + i, cc = c + j;
+      var nb = [[rr-1,cc],[rr+1,cc],[rr,cc-1],[rr,cc+1]];
+      for (var q = 0; q < 4; q++){
+        var nr = nb[q][0], nc = nb[q][1];
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+        if (S.grid[nr][nc] === owner) n++;
+      }
+    }
+  }
+  return n;
+}
+
+function pocketPenalty(r, c, w, h){
+  var probe = S.grid.map(function(row){ return row.slice(); });
+  for (var i = 0; i < h; i++){
+    for (var j = 0; j < w; j++) probe[r + i][c + j] = 9;
+  }
+  var holes = 0;
+  for (var rr = 0; rr < ROWS; rr++){
+    for (var cc = 0; cc < COLS; cc++){
+      if (probe[rr][cc] !== FREE) continue;
+      var free1 = 0;
+      var nb = [[rr-1,cc],[rr+1,cc],[rr,cc-1],[rr,cc+1]];
+      for (var q = 0; q < 4; q++){
+        var nr = nb[q][0], nc = nb[q][1];
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+        if (probe[nr][nc] === FREE) free1++;
+      }
+      if (free1 <= 1) holes++;
+    }
+  }
+  return holes;
+}
+
+function aiPickMove(w, h){
+  var owner = OWN_B;
+  var opts = [];
+  var variants = [{ w: w, h: h }];
+  if (w !== h) variants.push({ w: h, h: w });
+  variants.forEach(function(v){
+    candidateMoves(owner, v.w, v.h).forEach(function(m){
+      opts.push({ r: m.r, c: m.c, w: v.w, h: v.h });
+    });
+  });
+  if (!opts.length) return null;
+  if (S.mode === "easy") return opts[Math.floor(Math.random() * opts.length)];
+
+  var scored = opts.map(function(m){
+    var score = contactLength(owner, m.r, m.c, m.w, m.h) * 10;
+    if (S.mode === "hard"){
+      score -= pocketPenalty(m.r, m.c, m.w, m.h) * 14;
+      score -= ((ROWS - (m.r + m.h)) + (COLS - (m.c + m.w))) * 1.6;
+      score -= contactLength(OWN_A, m.r, m.c, m.w, m.h) * 2.2;
+      if (m.w * m.h < 4) score -= 6;
+    } else {
+      score -= ((COLS - (m.c + m.w)) + Math.abs((ROWS - (m.r + m.h)) - 6)) * 2.2;
+      score += (m.w * m.h) * 0.25;
+    }
+    return { m: m, score: score };
+  });
+  scored.sort(function(a, b){ return b.score - a.score; });
+  if (S.mode === "hard") return scored[0].m;
+  var pool = scored.slice(0, Math.min(3, scored.length));
+  return pool[Math.floor(Math.random() * pool.length)].m;
+}
+
+function aiTurnLocal(){
+  if (S.mode === "two" || S.mode === "net") return;
+  if (S.turn !== OWN_B || S.phase !== "idle" || S.over) return;
+  if (S.aiThinking) return;
+  S.aiThinking = true;
+  updatePanels();
+  setMsg("Соперник бросает кубики…");
+
+  var ticks = 0;
+  elDie1.classList.add("rolling");
+  elDie2.classList.add("rolling");
+  var timer = setInterval(function(){
+    if (S.mode === "two" || S.mode === "net" || S.over || S.turn !== OWN_B){
+      clearInterval(timer);
+      S.aiThinking = false;
+      elDie1.classList.remove("rolling");
+      elDie2.classList.remove("rolling");
+      return;
+    }
+    renderDie(elDie1, rollOnce());
+    renderDie(elDie2, rollOnce());
+    if (++ticks >= 6){
+      clearInterval(timer);
+      elDie1.classList.remove("rolling");
+      elDie2.classList.remove("rolling");
+
+      var d1 = rollOnce(), d2 = rollOnce();
+      S.dice = [d1, d2];
+
+      setTimeout(function(){
+        S.aiThinking = false;
+        if (S.mode === "two" || S.mode === "net" || S.turn !== OWN_B || S.over) return;
+
+        var move = aiPickMove(d1, d2);
+        renderDie(elDie1, d1);
+        renderDie(elDie2, d2);
+
+        if (!move){
+          S.turn = OWN_A;
+          setMsg("Сопернику выпало <b>" + d1 + " и " + d2 + "</b> — ставить некуда. Ваш ход.", true);
+          updatePanels(); draw();
+          return;
+        }
+        for (var i = 0; i < move.h; i++){
+          for (var j = 0; j < move.w; j++) S.grid[move.r + i][move.c + j] = OWN_B;
+        }
+        S.cells[2] += move.w * move.h;
+        S.turn = OWN_A;
+        setMsg("Соперник поставил " + move.w + "×" + move.h + " = " + (move.w * move.h) + " клеток.");
+        updatePanels(); draw();
+        if (!anySpaceLeftLocal()) endRoundLocal(false);
+      }, 380);
+    }
+  }, 80);
+}
+
+function anySpaceLeftLocal(){
+  for (var r = 0; r < ROWS; r++){
+    for (var c = 0; c < COLS; c++) if (S.grid[r][c] === FREE) return true;
+  }
+  return false;
+}
+
+function endRoundLocal(byResign){
+  S.phase = "over";
+  S.over = true;
+  var a = S.cells[1], b = S.cells[2];
+  if (a !== b) S.wins[a > b ? 1 : 2] += 1;
+  S.matchOver = S.wins[1] >= 2 || S.wins[2] >= 2;
+  updatePanels();
+  draw();
+  showResult();
+}
+
+/* ---------- действия игрока ---------- */
+function doRoll(){
+  if (S.over) return;
+  if (S.mode === "net"){
+    if (!isMyTurn() || S.phase !== "idle") return;
+    wsSend({ type: "roll" });
+    return;
+  }
+  if (S.phase !== "idle" || S.turn !== OWN_A) return;
+
+  S.phase = "rolling";
+  updatePanels();
+  var ticks = 0;
+  elDie1.classList.add("rolling");
+  elDie2.classList.add("rolling");
+  var timer = setInterval(function(){
+    renderDie(elDie1, rollOnce());
+    renderDie(elDie2, rollOnce());
+    if (++ticks >= 7){
+      clearInterval(timer);
+      elDie1.classList.remove("rolling");
+      elDie2.classList.remove("rolling");
+
+      var d1 = rollOnce(), d2 = rollOnce();
+      S.dice = [d1, d2];
+      renderDie(elDie1, d1);
+      renderDie(elDie2, d2);
+
+      var fits = candidateMoves(OWN_A, d1, d2).length > 0 ||
+                 (d1 !== d2 && candidateMoves(OWN_A, d2, d1).length > 0);
+
+      if (!fits){
+        S.turn = OWN_B;
+        S.phase = "idle";
+        setMsg("Выпало <b>" + d1 + " и " + d2 + "</b> — ставить некуда. Ход соперника.", true);
+        elHint.textContent = "";
+        updatePanels(); draw();
+        if (!checkEndLocal()) setTimeout(aiTurnLocal, 350);
+        return;
+      }
+      S.phase = "placing";
+      S.rotated = false;
+      setMsg("Выпало <b>" + d1 + " и " + d2 + "</b> — " + d1 + "×" + d2 +
+             " (" + (d1 * d2) + "). Выберите место.");
+      elHint.textContent = "Клик — поставить. Пробел или Tab — повернуть.";
+      updatePanels(); draw();
+    }
+  }, 70);
+}
+
+function tryPlaceAt(r, c){
+  var owner = myOwner();
+  var d = rectDims();
+  var w = d[0], h = d[1];
+
+  if (!canPlace(r, c, w, h)){
+    setMsg("Клетки под " + w + "×" + h + " заняты.", true);
+    draw();
+    return;
+  }
+  if (!hasOwnFigures(owner)){
+    if (!coversStart(owner, r, c, w, h)){
+      setMsg("Первая фигура должна накрыть стартовую точку в " +
+             (owner === OWN_A ? "правом нижнем" : "левом верхнем") + " углу.", true);
+      draw();
+      return;
+    }
+  } else if (!touchesOwn(owner, r, c, w, h)){
+    setMsg("Фигура должна касаться ваших фигур стороной, без зазоров.", true);
+    draw();
+    return;
+  }
+
+  /* правила проверены — в сети отправляем на сервер */
+  if (S.mode === "net"){
+    wsSend({ type: "place", r: r, c: c, w: w, h: h });
+    S.hover = null;
+    draw();
+    return;
+  }
+
+  for (var i = 0; i < h; i++){
+    for (var j = 0; j < w; j++) S.grid[r + i][c + j] = owner;
+  }
+  S.cells[owner] += w * h;
+  S.hover = null;
+  S.phase = "idle";
+  S.turn = OWN_B;
+  S.rotated = false;
+
+  if (!checkEndLocal()){
+    setMsg("Записано: " + w + "×" + h + " = " + (w * h) + " клеток.");
+    elHint.textContent = "";
+    if (S.mode !== "two") setTimeout(aiTurnLocal, 350);
+  }
+  updatePanels();
+  draw();
+}
+
+function checkEndLocal(){
+  if (anySpaceLeftLocal()) return false;
+  endRoundLocal(false);
+  return true;
+}
+
+function doSkip(){
+  if (S.over) return;
+  if (S.mode === "net"){
+    if (S.phase === "placing" && isMyTurn()) wsSend({ type: "skip" });
+    return;
+  }
+  if (S.phase !== "placing") return;
+  S.phase = "idle";
+  S.turn = OWN_B;
+  S.rotated = false;
+  setMsg("Ход пропущен.");
+  elHint.textContent = "";
+  updatePanels(); draw();
+  if (S.mode !== "two") setTimeout(aiTurnLocal, 350);
+}
+
+function doEndGame(){
+  if (S.over) return;
+  if (S.mode === "net"){
+    wsSend({ type: "endGame" });
+    return;
+  }
+  var half = (COLS * ROWS) / 2;
+  if (S.cells[1] <= half && S.cells[2] <= half) return;
+  endRoundLocal(true);
+}
+
+function doNextRound(){
+  if (S.mode === "net"){
+    wsSend({ type: "nextRound" });
+    return;
+  }
+  elOverlay.classList.remove("show");
+  if (S.matchOver){
+    S.wins = { 1: 0, 2: 0 };
+    S.roundNo = 1;
+    S.matchOver = false;
+  } else {
+    S.roundNo += 1;
+  }
+  resetRoundLocal();
+  if (S.mode !== "two") return;
+}
+
+/* ---------- мышь и касания ---------- */
+function localPos(evt){
+  var rect = canvas.getBoundingClientRect();
+  var scaleX = canvas.width / rect.width;
+  var scaleY = canvas.height / rect.height;
+  var cx = (evt.touches ? evt.touches[0].clientX : evt.clientX) - rect.left;
+  var cy = (evt.touches ? evt.touches[0].clientY : evt.clientY) - rect.top;
+  return { x: cx * scaleX, y: cy * scaleY };
+}
+
+function canInteract(){
+  if (S.over || S.phase !== "placing") return false;
+  return isMyTurn();
+}
+
+function updateHover(cell){
+  if (!cell){ S.hover = null; draw(); return; }
+  var d = rectDims();
+  S.hover = { r: cell.r, c: cell.c, w: d[0], h: d[1], owner: myOwner() };
+  draw();
+}
+
+canvas.addEventListener("mousemove", function(e){
+  if (!canInteract()) return;
+  var p = localPos(e);
+  updateHover(pixelToCell(p.x, p.y));
+});
+canvas.addEventListener("mouseleave", function(){
+  if (S.hover){ S.hover = null; draw(); }
+});
+canvas.addEventListener("click", function(e){
+  if (!canInteract()) return;
+  var p = localPos(e);
+  var cell = pixelToCell(p.x, p.y);
+  if (!cell) return;
+  tryPlaceAt(cell.r, cell.c);
+});
+canvas.addEventListener("touchstart", function(e){
+  if (!canInteract()) return;
+  e.preventDefault();
+  var p = localPos(e);
+  var cell = pixelToCell(p.x, p.y);
+  if (cell) tryPlaceAt(cell.r, cell.c);
+}, { passive: false });
+canvas.addEventListener("touchmove", function(e){
+  if (!canInteract()) return;
+  e.preventDefault();
+  var p = localPos(e);
+  updateHover(pixelToCell(p.x, p.y));
+}, { passive: false });
+
+/* ---------- кнопки ---------- */
+elRoll.addEventListener("click", doRoll);
+elSkip.addEventListener("click", doSkip);
+document.getElementById("resignBtn").addEventListener("click", doEndGame);
+document.getElementById("ovAgain").addEventListener("click", doNextRound);
+elLeave.addEventListener("click", leaveRoom);
+document.getElementById("toast").addEventListener("click", function(){
+  elToast.className = "toast";
+});
+
+["two", "easy", "normal", "hard"].forEach(function(mode){
+  var btn = document.querySelector('.lmode[data-mode="' + mode + '"]');
+  if (btn) btn.addEventListener("click", function(){ localStart(mode); });
+});
+
+document.addEventListener("keydown", function(e){
+  if (!canInteract()) return;
+  var k = e.key;
+  if (k === " " || k === "Spacebar" || k === "Tab" || k === "r" || k === "R" || k === "к" || k === "К"){
+    e.preventDefault();
+    S.rotated = !S.rotated;
+    var d = rectDims();
+    if (S.hover){ S.hover.w = d[0]; S.hover.h = d[1]; }
+    setMsg("Поворот: " + d[0] + "×" + d[1] + " (" + (d[0] * d[1]) + " клеток).");
+    draw();
+  }
+});
+
+/* ---------- старт ---------- */
+(function init(){
+  document.getElementById("avaA").innerHTML = AVATARS.two;
+  document.getElementById("avaB").innerHTML = AVATARS.two;
+  document.getElementById("avaTwo").innerHTML = AVATARS.two;
+  document.getElementById("avaEasy").innerHTML = AVATARS.easy;
+  document.getElementById("avaNormal").innerHTML = AVATARS.normal;
+  document.getElementById("avaHard").innerHTML = AVATARS.hard;
+
+  var savedName = "";
+  try { savedName = localStorage.getItem("rect-name") || ""; } catch (_) {}
+  document.getElementById("playerName").value = savedName;
+
+  document.getElementById("playerName").addEventListener("change", function(){
+    try { localStorage.setItem("rect-name", this.value.trim()); } catch (_) {}
+    if (S.mode === "net" && S.roomId) wsSend({ type: "setName", name: this.value.trim() });
+  });
+
+  setAvatars("two");
+  S.names = { 1: "Вы", 2: "Игрок 2" };
+  updatePanels();
+  draw();
+  connect();
+})();
+
+})();
+</script>
+</body>
+</html>
