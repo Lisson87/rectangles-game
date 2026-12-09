@@ -668,12 +668,14 @@ function amIPlayer(){
 
 function myOwner(){
   if (S.mode === "net") return S.mySlot === 2 ? OWN_B : OWN_A;
-  return OWN_A;
+  if (S.mode === "two") return S.turn;   /* хотсит: ходит тот, чей черёд */
+  return OWN_A;                          /* против компьютера играет синий */
 }
 
 function isMyTurn(){
   if (!amIPlayer()) return false;
   if (S.mode === "net") return S.turn === S.mySlot;
+  if (S.mode === "two") return true;     /* за одним экраном ходят оба */
   return S.turn === OWN_A;
 }
 
@@ -783,6 +785,7 @@ function showResult(){
 
   var whoA = S.names[1] || "Синий";
   var whoB = S.names[2] || "Красный";
+  var meSlot = S.mode === "net" ? (S.mySlot || 1) : 1;
 
   var title, text;
   if (!winner){
@@ -790,16 +793,17 @@ function showResult(){
     text = "У обоих по " + a + " клеток из " + total + ".";
   } else {
     var winName = winner === 1 ? whoA : whoB;
-    title = "Раунд за " + winName;
-    if (winner === 2) elOverlay.classList.add("win-red");
+    title = winner === meSlot ? "Раунд за вами" : "Раунд за " + winName;
+    if (winner !== meSlot) elOverlay.classList.add("win-red");
     text = whoA + " — " + a + " кл., " + whoB + " — " + b + " кл. Разница " +
            Math.abs(a - b) + " клеток.";
   }
 
   if (S.matchOver){
-    var mw = S.wins[1] >= 2 ? whoA : whoB;
-    title = "Матч выиграл " + mw + "!";
-    if (S.wins[2] >= 2) elOverlay.classList.add("win-red");
+    var mwSlot = S.wins[1] >= 2 ? 1 : 2;
+    var mwName = mwSlot === 1 ? whoA : whoB;
+    title = mwSlot === meSlot ? "Матч за вами!" : "Матч выиграл " + mwName + "!";
+    if (mwSlot !== meSlot) elOverlay.classList.add("win-red");
     text += " Счёт в матче " + S.wins[1] + " : " + S.wins[2] + ".";
   } else {
     text += " Счёт в матче " + S.wins[1] + " : " + S.wins[2] + ".";
@@ -1189,8 +1193,9 @@ function doRoll(){
     wsSend({ type: "roll" });
     return;
   }
-  if (S.phase !== "idle" || S.turn !== OWN_A) return;
+  if (S.phase !== "idle" || !isMyTurn()) return;
 
+  var roller = S.turn;                    /* в хотсите бросает текущий игрок */
   S.phase = "rolling";
   updatePanels();
   var ticks = 0;
@@ -1209,16 +1214,17 @@ function doRoll(){
       renderDie(elDie1, d1);
       renderDie(elDie2, d2);
 
-      var fits = candidateMoves(OWN_A, d1, d2).length > 0 ||
-                 (d1 !== d2 && candidateMoves(OWN_A, d2, d1).length > 0);
+      var fits = candidateMoves(roller, d1, d2).length > 0 ||
+                 (d1 !== d2 && candidateMoves(roller, d2, d1).length > 0);
 
       if (!fits){
-        S.turn = OWN_B;
         S.phase = "idle";
+        S.turn = roller === OWN_A ? OWN_B : OWN_A;
+        S.rotated = false;
         setMsg("Выпало <b>" + d1 + " и " + d2 + "</b> — ставить некуда. Ход соперника.", true);
         elHint.textContent = "";
         updatePanels(); draw();
-        if (!checkEndLocal()) setTimeout(aiTurnLocal, 350);
+        if (S.mode !== "two" && S.turn === OWN_B) setTimeout(aiTurnLocal, 350);
         return;
       }
       S.phase = "placing";
@@ -1268,13 +1274,14 @@ function tryPlaceAt(r, c){
   S.cells[owner] += w * h;
   S.hover = null;
   S.phase = "idle";
-  S.turn = OWN_B;
+  S.turn = owner === OWN_A ? OWN_B : OWN_A;
   S.rotated = false;
 
   if (!checkEndLocal()){
-    setMsg("Записано: " + w + "×" + h + " = " + (w * h) + " клеток.");
+    setMsg("Записано: " + w + "×" + h + " = " + (w * h) + " клеток. Ход " +
+           (S.turn === OWN_A ? S.names[1] : S.names[2]) + ".");
     elHint.textContent = "";
-    if (S.mode !== "two") setTimeout(aiTurnLocal, 350);
+    if (S.mode !== "two" && S.turn === OWN_B) setTimeout(aiTurnLocal, 350);
   }
   updatePanels();
   draw();
@@ -1294,12 +1301,12 @@ function doSkip(){
   }
   if (S.phase !== "placing") return;
   S.phase = "idle";
-  S.turn = OWN_B;
+  S.turn = S.turn === OWN_A ? OWN_B : OWN_A;
   S.rotated = false;
-  setMsg("Ход пропущен.");
+  setMsg("Ход пропущен. Играет " + (S.turn === OWN_A ? S.names[1] : S.names[2]) + ".");
   elHint.textContent = "";
   updatePanels(); draw();
-  if (S.mode !== "two") setTimeout(aiTurnLocal, 350);
+  if (S.mode !== "two" && S.turn === OWN_B) setTimeout(aiTurnLocal, 350);
 }
 
 function doEndGame(){

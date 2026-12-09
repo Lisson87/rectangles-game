@@ -3,6 +3,17 @@
 Два игрока на одном столе, остальные смотрят. Три готовых стола, броски кубиков считает сервер,
 поэтому подкрутить результат из браузера нельзя.
 
+![Лобби: три стола и локальные режимы](docs/screenshots/lobby.png)
+
+![Партия в разгаре: два поля, кубики и счёт](docs/screenshots/game.png)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/finish.png" alt="Партия решена: предложение закончить раунд"></td>
+<td width="50%"><img src="docs/screenshots/mobile.png" alt="Мобильная вёрстка"></td>
+</tr>
+</table>
+
 ## Что внутри
 
 ```
@@ -10,6 +21,7 @@ online/
 ├── server.js          сервер: комнаты, WebSocket, правила
 ├── package.json       зависимость ws
 ├── nginx.conf         пример конфига nginx
+├── docs/screenshots   скриншоты
 └── public/
     └── index.html     клиент: поле, кубики, комнаты
 ```
